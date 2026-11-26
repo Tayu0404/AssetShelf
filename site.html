@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>{{TITLE}}</title>
+<style>
+:root {
+  --bg: #f6f4f1;
+  --surface: #ffffff;
+  --text: #1f1d1b;
+  --muted: #6b655e;
+  --line: #e4dfd8;
+  --accent: #c2410c;
+  --accent-soft: #fdeee6;
+  --chip: #efebe5;
+  --shadow: 0 1px 2px rgb(0 0 0 / .06), 0 4px 14px rgb(0 0 0 / .05);
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #161514; --surface: #201e1c; --text: #f1ede8; --muted: #a59d93;
+    --line: #34302c; --accent: #fb923c; --accent-soft: #3a2518; --chip: #2a2724;
+    --shadow: 0 1px 2px rgb(0 0 0 / .4); color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text);
+  font: 15px/1.55 system-ui, -apple-system, "Segoe UI", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+}
+.wrap { max-width: 1200px; margin: 0 auto; padding: 0 16px; }
+header { padding: 28px 0 12px; }
+h1 { font-size: clamp(22px, 4vw, 30px); margin: 0 0 4px; letter-spacing: .01em; }
+.lead { color: var(--muted); margin: 0; font-size: 14px; }
+.controls {
+  position: sticky; top: 0; z-index: 5; background: color-mix(in srgb, var(--bg) 92%, transparent);
+  backdrop-filter: blur(8px); padding: 12px 0; border-bottom: 1px solid var(--line);
+}
+.fields { display: grid; grid-template-columns: 2fr 1fr auto; gap: 8px; }
+@media (max-width: 640px) { .fields { grid-template-columns: 1fr 1fr; } .fields .kw { grid-column: 1 / -1; } }
+input, select {
+  width: 100%; font: inherit; color: var(--text); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; min-width: 0;
+}
+input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 10px; }
+.chip {
+  border: 1px solid transparent; background: var(--chip); color: var(--text);
+  border-radius: 999px; padding: 5px 12px; font: inherit; font-size: 13px; cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.chip .n { opacity: .7; margin-left: 4px; font-variant-numeric: tabular-nums; }
+.status { color: var(--muted); font-size: 13px; margin: 14px 0 10px; display: flex; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.status button { font: inherit; font-size: 13px; background: none; border: 0; color: var(--accent); cursor: pointer; padding: 0; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 14px; padding-bottom: 40px; }
+@media (max-width: 420px) { .grid { grid-template-columns: 1fr 1fr; gap: 10px; } }
+.card {
+  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+  overflow: hidden; display: flex; flex-direction: column; box-shadow: var(--shadow);
+}
+.thumb { aspect-ratio: 1; background: var(--chip); display: block; }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 4px; flex: 1; }
+.genre { align-self: flex-start; font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; }
+.name {
+  font-size: 13.5px; font-weight: 600; margin: 2px 0 0; overflow-wrap: anywhere;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;
+}
+.shop { font-size: 12.5px; color: var(--muted); background: none; border: 0; padding: 0; text-align: left; cursor: pointer; font-family: inherit; overflow-wrap: anywhere; }
+.shop:hover { color: var(--accent); text-decoration: underline; }
+.booth {
+  margin-top: auto; padding-top: 8px; font-size: 12.5px; color: var(--accent); text-decoration: none; font-weight: 600;
+}
+.booth:hover { text-decoration: underline; }
+.nolink { margin-top: auto; padding-top: 8px; font-size: 12px; color: var(--muted); }
+.empty { text-align: center; color: var(--muted); padding: 60px 0; }
+footer { color: var(--muted); font-size: 12px; padding: 0 0 30px; }
+</style>
+</head>
+<body>
+<header class="wrap">
+  <h1 id="title">{{TITLE}}</h1>
+  <p class="lead">ギフトを贈る前に、ここに載っていないか確認してください。</p>
+</header>
+<div class="controls">
+  <div class="wrap">
+    <div class="fields">
+      <input class="kw" id="kw" type="search" placeholder="キーワード（商品名・タグ・対応アバター）" aria-label="キーワード">
+      <input id="shop" type="search" list="shops" placeholder="ショップ名" aria-label="ショップ名">
+      <select id="sort" aria-label="並び順">
+        <option value="new">登録が新しい順</option>
+        <option value="name">商品名順</option>
+        <option value="shop">ショップ名順</option>
+      </select>
+    </div>
+    <datalist id="shops"></datalist>
+    <div class="chips" id="chips" role="group" aria-label="ジャンル"></div>
+  </div>
+</div>
+<main class="wrap">
+  <div class="status"><span id="count">読み込み中…</span><button id="reset" hidden>条件をクリア</button></div>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>該当するアセットはありません。</div>
+</main>
+<footer class="wrap" id="updated"></footer>
+<script>
+(() => {
+  const $ = (id) => document.getElementById(id);
+  const state = { genre: "", kw: "", shop: "", sort: "new" };
+  let items = [], genres = [];
+
+  // ひらがな・カタカナ、全角・半角、大文字・小文字の違いを無視して比べる
+  const norm = (s) => String(s || "").normalize("NFKC").toLowerCase()
+    .replace(/[ァ-ヶ]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0x60))
+    .replace(/\s+/g, " ");
+
+  fetch("data.json", { cache: "no-store" }).then((r) => r.json()).then((d) => {
+    genres = d.genres;
+    items = d.items.map((x, i) => ({
+      ...x, _i: i,
+      _kw: norm([x.n, ...(x.t || []), ...(x.a || [])].join(" ")),
+      _shop: norm(x.c),
+    }));
+    const shops = [...new Set(items.map((x) => x.c).filter(Boolean))].sort((a, b) => a.localeCompare(b, "ja"));
+    $("shops").replaceChildren(...shops.map((s) => Object.assign(document.createElement("option"), { value: s })));
+    if (d.updatedAt) $("updated").textContent = "最終更新: " + new Date(d.updatedAt).toLocaleDateString("ja-JP");
+    render();
+  }).catch(() => { $("count").textContent = "一覧を読み込めませんでした。"; });
+
+  function matches(x, skipGenre) {
+    if (!skipGenre && state.genre && x.g !== state.genre) return false;
+    const kw = norm(state.kw).trim();
+    if (kw && !kw.split(" ").every((w) => x._kw.includes(w))) return false;
+    const shop = norm(state.shop).trim();
+    if (shop && !x._shop.includes(shop)) return false;
+    return true;
+  }
+
+  function renderChips() {
+    const base = items.filter((x) => matches(x, true));
+    const counts = {};
+    base.forEach((x) => { counts[x.g] = (counts[x.g] || 0) + 1; });
+    const list = [["", "すべて", base.length], ...genres.filter((g) => counts[g]).map((g) => [g, g, counts[g]])];
+    if (state.genre && !counts[state.genre]) list.push([state.genre, state.genre, 0]);
+    $("chips").replaceChildren(...list.map(([v, label, n]) => {
+      const b = document.createElement("button");
+      b.className = "chip"; b.type = "button";
+      b.setAttribute("aria-pressed", String(state.genre === v));
+      b.append(label);
+      const s = document.createElement("span"); s.className = "n"; s.textContent = n; b.append(s);
+      b.onclick = () => { state.genre = v; render(); };
+      return b;
+    }));
+  }
+
+  function card(x) {
+    const el = document.createElement("article"); el.className = "card";
+    const href = x.b ? "https://booth.pm/ja/items/" + x.b : null;
+    const thumb = document.createElement(href ? "a" : "div");
+    thumb.className = "thumb";
+    if (href) { thumb.href = href; thumb.target = "_blank"; thumb.rel = "noopener noreferrer"; thumb.tabIndex = -1; }
+    if (x.i) {
+      const img = document.createElement("img");
+      img.src = x.i; img.alt = ""; img.loading = "lazy"; img.decoding = "async";
+      thumb.append(img);
+    }
+    const body = document.createElement("div"); body.className = "body";
+    const g = document.createElement("span"); g.className = "genre"; g.textContent = x.g;
+    const n = document.createElement("h2"); n.className = "name"; n.textContent = x.n; n.title = x.n;
+    const s = document.createElement("button"); s.type = "button"; s.className = "shop"; s.textContent = x.c;
+    s.title = "このショップで絞り込む";
+    s.onclick = () => { state.shop = x.c; $("shop").value = x.c; render(); scrollTo({ top: 0 }); };
+    body.append(g, n, s);
+    if (href) {
+      const a = document.createElement("a"); a.className = "booth"; a.href = href;
+      a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "BOOTHで見る ↗";
+      body.append(a);
+    } else {
+      const p = document.createElement("span"); p.className = "nolink"; p.textContent = "BOOTHリンクなし"; body.append(p);
+    }
+    el.append(thumb, body);
+    return el;
+  }
+
+  function render() {
+    renderChips();
+    const coll = new Intl.Collator("ja");
+    const list = items.filter((x) => matches(x, false));
+    if (state.sort === "name") list.sort((a, b) => coll.compare(a.n, b.n));
+    else if (state.sort === "shop") list.sort((a, b) => coll.compare(a.c, b.c) || coll.compare(a.n, b.n));
+    else list.sort((a, b) => a._i - b._i);
+    $("grid").replaceChildren(...list.map(card));
+    $("empty").hidden = list.length > 0;
+    const filtered = state.genre || state.kw.trim() || state.shop.trim();
+    $("count").textContent = filtered ? `${list.length} 件 / 全 ${items.length} 件` : `全 ${items.length} 件`;
+    $("reset").hidden = !filtered;
+  }
+
+  let t;
+  const debounced = () => { clearTimeout(t); t = setTimeout(render, 120); };
+  $("kw").addEventListener("input", (e) => { state.kw = e.target.value; debounced(); });
+  $("shop").addEventListener("input", (e) => { state.shop = e.target.value; debounced(); });
+  $("sort").addEventListener("change", (e) => { state.sort = e.target.value; render(); });
+  $("reset").addEventListener("click", () => {
+    Object.assign(state, { genre: "", kw: "", shop: "" });
+    $("kw").value = ""; $("shop").value = ""; render();
+  });
+})();
+</script>
+</body>
+</html>

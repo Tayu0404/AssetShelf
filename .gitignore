@@ -1,0 +1,8 @@
+# ビルド済みの exe はリリースで配布する
+*.exe
+*.exe~
+
+# 公開用に作ったページや設定（通常は %APPDATA% に作られる）
+site/
+config.json
+*.tmp

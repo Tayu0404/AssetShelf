@@ -1,0 +1,430 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AssetShelf 管理</title>
+<style>
+:root {
+  --bg: #f4f4f5; --surface: #fff; --text: #18181b; --muted: #71717a; --line: #e4e4e7;
+  --accent: #c2410c; --accent-soft: #fdeee6; --ok: #15803d; --danger: #b91c1c; --chip: #ececef;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #131315; --surface: #1d1d20; --text: #f4f4f5; --muted: #a1a1aa; --line: #303036;
+    --accent: #fb923c; --accent-soft: #3a2518; --ok: #4ade80; --danger: #f87171; --chip: #2a2a2f;
+    color-scheme: dark;
+  }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.5 system-ui, "Segoe UI", "Yu Gothic UI", "Meiryo", sans-serif; }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 0 16px; }
+h1 { font-size: 20px; margin: 20px 0 4px; }
+.sub { color: var(--muted); margin: 0 0 16px; }
+.panel { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+.settings { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 10px; }
+@media (max-width: 800px) { .settings { grid-template-columns: 1fr; } }
+label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+input, select, button { font: inherit; }
+input, select { color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; min-width: 0; }
+.hint { font-size: 12px; color: var(--muted); }
+.actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: 12px; }
+.btn { border: 1px solid var(--line); background: var(--surface); color: var(--text); border-radius: 8px; padding: 7px 14px; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+.btn:disabled { opacity: .5; cursor: default; }
+.saved { color: var(--muted); font-size: 12px; }
+.log { margin-top: 10px; background: #0f0f11; color: #e4e4e7; border-radius: 8px; padding: 10px; font: 12px/1.45 ui-monospace, Consolas, monospace; max-height: 220px; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+.result { margin-top: 8px; font-weight: 600; }
+.result a { color: var(--accent); }
+.result.err { color: var(--danger); }
+.toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; position: sticky; top: 0; z-index: 3; background: var(--bg); padding: 10px 0; }
+.toolbar input { flex: 1 1 220px; }
+.stat { color: var(--muted); margin-left: auto; font-variant-numeric: tabular-nums; }
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; padding-bottom: 40px; }
+.item { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; display: flex; flex-direction: column; }
+.item.off { opacity: .45; }
+.item.off .thumb { filter: grayscale(1); }
+.thumb { aspect-ratio: 16/10; background: var(--chip); }
+.thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ib { padding: 8px 10px 10px; display: flex; flex-direction: column; gap: 5px; flex: 1; }
+.nm { font-weight: 600; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.cr { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.row { display: flex; gap: 6px; align-items: center; margin-top: auto; }
+.row select { flex: 1; font-size: 12px; padding: 4px 6px; }
+.row select.changed { border-color: var(--accent); }
+.pub { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); cursor: pointer; flex-direction: row; }
+.pub input { width: 16px; height: 16px; accent-color: var(--ok); }
+.err-box { color: var(--danger); }
+h1 .tag { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 6px; }
+#dataDir, #account { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
+.tokenrow { margin-top: 10px; grid-template-columns: 2fr 1fr; }
+@media (max-width: 800px) { .tokenrow { grid-template-columns: 1fr; } }
+.tokbox { display: flex; gap: 6px; }
+.tokbox input { flex: 1; }
+.kwrow { margin-top: 10px; }
+.auto { align-self: flex-start; font-size: 11px; color: var(--accent); background: var(--accent-soft); border-radius: 6px; padding: 1px 7px; }
+.btn.help { margin-left: auto; }
+dialog { max-width: 680px; width: calc(100% - 32px); border: 1px solid var(--line); border-radius: 14px; padding: 0; background: var(--surface); color: var(--text); }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+.dlg-head { display: flex; align-items: center; justify-content: space-between; padding: 14px 18px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--surface); }
+.dlg-head h2 { font-size: 16px; margin: 0; }
+.dlg-body { padding: 4px 18px 18px; max-height: 70vh; overflow: auto; }
+.dlg-body h3 { font-size: 14px; margin: 18px 0 6px; }
+.dlg-body ol, .dlg-body ul { margin: 0; padding-left: 1.4em; }
+.dlg-body li { margin: 4px 0; }
+.dlg-body a { color: var(--accent); }
+.dlg-body code { font: 12px ui-monospace, Consolas, monospace; background: var(--chip); border-radius: 4px; padding: 1px 5px; overflow-wrap: anywhere; }
+.dlg-body table { border-collapse: collapse; width: 100%; font-size: 13px; }
+.dlg-body td { border-top: 1px solid var(--line); padding: 6px 8px 6px 0; vertical-align: top; }
+.dlg-body td:first-child { white-space: nowrap; font-weight: 600; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>AssetShelf <span class="tag">VRChat 向け所有アセット一覧</span></h1>
+  <p class="sub">公開したくないアセットのチェックを外してから「公開」を押してください。変更はその場で保存されます。</p>
+
+  <section class="panel">
+    <div class="settings">
+      <label>ページのタイトル<input id="title" maxlength="80"></label>
+      <label>Worker 名
+        <input id="worker" placeholder="assetshelf" pattern="[a-z0-9-]+" spellcheck="false">
+        <span class="hint">Cloudflare 上の入れ物の名前です（独自ドメインを使う場合も必要）。URL は https://（Worker 名）.（あなたのサブドメイン）.workers.dev/ になります。空欄なら assetshelf を使います。</span>
+      </label>
+      <label>KonoAsset のデータフォルダ
+        <span class="tokbox">
+          <input id="dataDir" spellcheck="false">
+          <button class="btn" id="pickDir" type="button">参照…</button>
+          <button class="btn" id="autoDir" type="button" title="KonoAsset の設定から自動で探します">自動検出</button>
+        </span>
+        <span class="hint" id="dirState"></span>
+      </label>
+    </div>
+    <div class="settings tokenrow">
+      <label>独自ドメイン（任意。使わない場合は空欄）
+        <input id="domain" spellcheck="false" placeholder="例: assetshelf.example.com">
+        <span class="hint">Cloudflare で管理しているドメインだけ使えます。空欄なら workers.dev の URL で公開します。</span>
+      </label>
+      <label class="pub" style="align-self:center">
+        <input id="hideDev" type="checkbox"> 独自ドメインがあるときは workers.dev の URL を閉じる
+      </label>
+    </div>
+    <div class="settings tokenrow">
+      <label>Cloudflare の API トークン
+        <span class="tokbox">
+          <input id="tok" type="password" autocomplete="off" spellcheck="false" placeholder="作成したトークンを貼り付け">
+          <button class="btn" id="tokSave" type="button">保存</button>
+          <button class="btn" id="tokDel" type="button" hidden>削除</button>
+        </span>
+        <span class="hint" id="tokState">未保存です。作り方は「？ 公開方法のヘルプ」を見てください。</span>
+      </label>
+      <label>アカウント ID（通常は空欄のまま）
+        <input id="account" spellcheck="false" placeholder="自動で選びます">
+        <span class="hint">アカウントが複数あるときだけ入れてください。</span>
+      </label>
+    </div>
+    <label class="kwrow">自動で非公開にする語（商品名に入っていれば非公開。読点やカンマで区切る）
+      <input id="autoKw" spellcheck="false" placeholder="例: 無料, free">
+      <span class="hint">大文字・小文字、全角・半角の違いは無視します。自動で非公開になったものも、チェックを入れれば個別に公開できます。</span>
+    </label>
+    <div class="actions">
+      <button class="btn" id="preview">プレビュー</button>
+      <button class="btn primary" id="deploy">Cloudflare に公開</button>
+      <span class="saved" id="saved"></span>
+      <button class="btn help" id="helpBtn" type="button">？ 公開方法のヘルプ</button>
+    </div>
+    <div class="result" id="result"></div>
+    <div class="log" id="log" hidden></div>
+  </section>
+
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="商品名・ショップ名で絞り込み">
+    <select id="fg"><option value="">すべてのジャンル</option></select>
+    <select id="fs">
+      <option value="">公開・非公開すべて</option>
+      <option value="on">公開するもの</option>
+      <option value="off">公開しないもの</option>
+      <option value="auto">自動で非公開の語に当たるもの</option>
+    </select>
+    <button class="btn" id="allOn">表示中をすべて公開</button>
+    <button class="btn" id="allOff">表示中をすべて非公開</button>
+    <span class="stat" id="stat"></span>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<dialog id="help" aria-labelledby="helpTitle">
+  <div class="dlg-head">
+    <h2 id="helpTitle">Cloudflare Workers での公開方法</h2>
+    <button class="btn" id="helpClose" type="button">閉じる</button>
+  </div>
+  <div class="dlg-body">
+    <h3>1. Cloudflare のアカウントを用意する（初回のみ）</h3>
+    <ol>
+      <li><a href="https://dash.cloudflare.com/sign-up" target="_blank" rel="noopener">dash.cloudflare.com/sign-up</a> でアカウントを作ります（無料）。メールアドレスの確認まで済ませてください。</li>
+      <li><a href="https://dash.cloudflare.com/" target="_blank" rel="noopener">ダッシュボード</a>の左のメニューから「Workers &amp; Pages」（「コンピューティング」の中にある場合もあります）を一度開きます。<strong>workers.dev のサブドメイン</strong>を決めるよう求められたら、好きな名前を決めてください。これが URL の一部になります。</li>
+    </ol>
+
+    <h3>2. API トークンを作る（初回のみ）</h3>
+    <ol>
+      <li><a href="https://dash.cloudflare.com/profile/api-tokens" target="_blank" rel="noopener">プロフィールの「API トークン」</a>を開き、「トークンを作成する」を押します。</li>
+      <li>「トークン名」に <code>AssetShelf</code> など、わかりやすい名前を入れます。</li>
+      <li>「ポリシー」の一覧で、一番上の「<strong>最初から作成</strong>」（Custom）を押し、「<strong>アカウント ポリシーから開始</strong>」を選びます。</li>
+      <li>対象を「含む」／ ご自身のアカウントにします（「すべてのアカウント」でも動きますが、絞る方が安全です）。</li>
+      <li>権限の検索欄に <code>Workers</code> と入れ、「<strong>Workers スクリプト</strong>」の「<strong>編集</strong>」だけにチェックを入れます。上にある「Workers」や「読み取り」は不要です。</li>
+      <li><strong>独自ドメインを使う場合だけ</strong>、「さらに追加」でポリシーをもう1つ追加し、「<strong>ゾーン ポリシーから開始</strong>」を選びます。対象を「含む」／「特定のゾーン」／ 使うドメインにし、「DNS とゾーン」の中の「<strong>ゾーン</strong>」の「<strong>読み取り</strong>」だけにチェックを入れます。</li>
+      <li>「トークンの有効期限」は「1年」がおすすめです（「期限なし」でも動きます）。期限が切れたら作り直して貼り直してください。</li>
+      <li>「クライアント IP アドレス フィルタリング」は空欄のままにします（ご家庭の回線は IP アドレスが変わることがあるため）。</li>
+      <li>「概要に進む」で、権限が「Workers スクリプト: 編集」（と、独自ドメインを使うなら「ゾーン: 読み取り」）だけになっているか確認し、「トークンを作成する」を押します。</li>
+      <li>トークンは一度だけ表示されます。コピーして、この画面の「Cloudflare の API トークン」欄に貼り付け「保存」を押します。トークンは Windows の機能で暗号化して、このパソコンにだけ保存されます。他の人やチャットには送らないでください。</li>
+    </ol>
+    <p class="hint">画面の表記は英語の場合もあります（Create Token → Custom → Start from account policy → Workers Scripts: Edit）。</p>
+
+    <h3>3. 公開する</h3>
+    <ol>
+      <li>公開したくないアセットのチェックを外します。名前に「自動で非公開にする語」が入るものは、最初から外れています。</li>
+      <li>「Worker 名」は、Cloudflare 上でページを置く入れ物の名前です。最初は <code>assetshelf</code> が入っています（空欄にしても <code>assetshelf</code> になります）。独自ドメインを使う場合も必要です。後から変えると別の入れ物として作り直しになるので、決めたら変えないのがおすすめです。</li>
+      <li>「プレビュー」で見た目を確認します。</li>
+      <li>「Cloudflare に公開」を押し、ログ欄に「公開しました」と URL が出たら完了です。初回は反映まで数分かかることがあります。</li>
+    </ol>
+
+    <h3>独自ドメインで公開する（任意）</h3>
+    <ul>
+      <li>使えるのは、<strong>Cloudflare で管理しているドメイン</strong>だけです。他社（お名前.com など）で管理している場合は、ダッシュボードの「ドメインを追加」でドメインを Cloudflare に追加し、表示されたネームサーバーに切り替えてください（無料）。メールなど既存の DNS 設定も Cloudflare 側に移ります。</li>
+      <li>「独自ドメイン」欄に <code>assetshelf.example.com</code> のように入れて公開すると、自動でそのドメインに割り当てます。</li>
+      <li><strong>サブドメイン（<code>assetshelf.example.com</code>、<code>gift.example.com</code> など）がおすすめです。</strong>ドメインそのもの（<code>example.com</code>）も使えますが、そのドメインの Web サイト全体がこのページになります。</li>
+      <li>API トークンに「ゾーン: 読み取り」が必要です（手順2を参照）。ドメインを探すために使います。</li>
+      <li>同じ名前の DNS レコード（CNAME など）が既にあると割り当てられません。まだ使っていない名前を選ぶか、ダッシュボードの DNS 設定で削除してから公開してください。</li>
+      <li>独自ドメインの証明書の発行に、初回は十数分かかることがあります。</li>
+      <li>欄を空にして公開し直すと、このツールが割り当てた独自ドメインは外れます。</li>
+    </ul>
+
+    <h3>公開後</h3>
+    <ul>
+      <li>URL は <code>https://（Worker 名）.（サブドメイン）.workers.dev/</code> です。ギフトをくれる人に渡してください。</li>
+      <li>アセットを追加・非公開にしたら、もう一度「Cloudflare に公開」を押すと更新されます。</li>
+      <li>URL を知っている人は誰でも見られます。検索エンジンには載りません。</li>
+      <li>公開をやめるには、ダッシュボードの「Workers &amp; Pages」で Worker を開き、「設定（Settings）」の一番下から削除します。</li>
+      <li>API トークンが不要になったら、この画面の「削除」と、Cloudflare の「API トークン」画面での削除の両方を行ってください。</li>
+    </ul>
+
+    <h3>うまくいかないとき</h3>
+    <table>
+      <tr><td>アカウントを取得できません</td><td>トークンの貼り付けに失敗しているか、トークンが無効です。作り直して保存し直してください。</td></tr>
+      <tr><td>workers.dev のサブドメインを取得できません</td><td>手順1の2つ目（サブドメインを決める）を行ってください。</td></tr>
+      <tr><td>権限がない（Authentication error / 10000 など）</td><td>トークンのアクセス許可が <code>Workers スクリプト：編集</code> になっているか、アカウント リソースに自分のアカウントが入っているか確認してください。それでも失敗する場合は、テンプレートの「Cloudflare Workers を編集する」でトークンを作ってください。</td></tr>
+      <tr><td>このアカウントで管理されていません</td><td>独自ドメインが Cloudflare に追加されていないか、トークンのゾーン リソースにそのドメインが入っていません。</td></tr>
+      <tr><td>独自ドメインを割り当てられません</td><td>同じ名前の DNS レコードを削除してから、もう一度公開してください。</td></tr>
+      <tr><td>アカウントが複数あります</td><td>ログに出たアカウント ID のうち、使う方を「アカウント ID」欄に入れてください。</td></tr>
+      <tr><td>URL を開くと表示されない</td><td>初回は数分待ってください。それでも表示されない場合は、Worker の「設定」→「ドメインとルート」で workers.dev が有効か確認してください。</td></tr>
+      <tr><td>その他のエラー</td><td>ログ欄の最後の数行を確認してください。</td></tr>
+    </table>
+    <p class="hint">詳しくは <a href="https://developers.cloudflare.com/workers/static-assets/" target="_blank" rel="noopener">Cloudflare Workers（静的アセット）の公式ドキュメント</a>を参照してください。</p>
+  </div>
+</dialog>
+<script>
+(() => {
+  const TOKEN = "{{TOKEN}}";
+  const $ = (id) => document.getElementById(id);
+  const api = (path, opt = {}) => fetch(path + (path.includes("?") ? "&" : "?") + "t=" + TOKEN, {
+    ...opt, headers: { "content-type": "application/json", "x-token": TOKEN, ...(opt.headers || {}) },
+  }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; });
+
+  let assets = [], genres = [], excluded = new Set(), included = new Set(), override = {}, autoKw = [];
+
+  const parseKw = (s) => [...new Set(String(s).split(/[,、，\n]/).map((x) => x.trim()).filter(Boolean))];
+  // サーバー側（main.go の normText）と同じ規則: 全角英数字・記号と全角スペースを半角に、小文字に
+  const fold = (s) => String(s || "").replace(/[！-～]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+    .replace(/　/g, " ").toLowerCase();
+  const autoHit = (a) => {
+    const n = fold(a.name);
+    return autoKw.find((k) => { const kk = fold(k).trim(); return kk && n.includes(kk); }) || null;
+  };
+  // 手動の非公開 → 手動の公開 → 自動非公開の語、の順で決める（サーバー側と同じ）
+  const isHidden = (a) => excluded.has(a.id) ? true : included.has(a.id) ? false : !!autoHit(a);
+  function setPublic(a, on) {
+    const hit = !!autoHit(a);
+    if (on) { excluded.delete(a.id); if (hit) included.add(a.id); }
+    else { included.delete(a.id); if (!hit) excluded.add(a.id); }
+  }
+
+  function load() {
+    return api("/api/assets").then((d) => {
+      genres = d.genres; assets = d.assets || [];
+      excluded = new Set(d.config.excluded); included = new Set(d.config.included || []);
+      override = { ...d.config.genreOverride };
+      autoKw = d.config.autoHideKeywords || d.defaultAutoHide || [];
+      $("autoKw").value = autoKw.join(", ");
+      $("title").value = d.config.title; $("worker").value = d.config.workerName || ""; $("dataDir").value = d.config.dataDir;
+      $("account").value = d.config.accountId || ""; showTokenState(d.config.hasToken);
+      $("domain").value = d.config.customDomain || ""; $("hideDev").checked = !!d.config.hideWorkersDev;
+      $("dirState").textContent = `${assets.length} 件を読み込みました。`; $("dirState").className = "hint";
+      if (d.config.lastUrl) showUrl(d.config.lastUrl, "前回の公開先");
+      $("fg").replaceChildren(new Option("すべてのジャンル", ""), ...genres.map((g) => new Option(g, g)));
+      render();
+    }).catch((e) => {
+      $("dirState").textContent = "このフォルダからは読み込めません。KonoAsset の設定画面で「データの保存先」を確認し、そのフォルダを指定してください。";
+      $("dirState").className = "hint err-box";
+      $("grid").innerHTML = ""; const p = document.createElement("p"); p.className = "err-box";
+      p.textContent = "読み込めませんでした: " + e.message + "（データフォルダを確認してください）"; $("grid").append(p);
+    });
+  }
+
+  let saveTimer;
+  function save(now) {
+    clearTimeout(saveTimer);
+    const run = () => api("/api/config", { method: "POST", body: JSON.stringify({
+      title: $("title").value, workerName: $("worker").value, accountId: $("account").value, dataDir: $("dataDir").value,
+      customDomain: $("domain").value, hideWorkersDev: $("hideDev").checked,
+      excluded: [...excluded], included: [...included], autoHideKeywords: autoKw, genreOverride: override,
+    }) }).then(() => { $("saved").textContent = "保存しました " + new Date().toLocaleTimeString("ja-JP"); })
+      .catch((e) => { $("saved").textContent = "保存できませんでした: " + e.message; });
+    if (now) return run();
+    $("saved").textContent = "保存中…"; saveTimer = setTimeout(run, 400);
+  }
+
+  const genreOf = (a) => override[a.id] || a.defaultGenre;
+  const norm = (s) => String(s || "").normalize("NFKC").toLowerCase();
+
+  function visible() {
+    const q = norm($("q").value).trim(), fg = $("fg").value, fs = $("fs").value;
+    return assets.filter((a) => {
+      if (q && !norm(a.name + " " + a.creator).includes(q)) return false;
+      if (fg && genreOf(a) !== fg) return false;
+      if (fs === "on" && isHidden(a)) return false;
+      if (fs === "off" && !isHidden(a)) return false;
+      if (fs === "auto" && !autoHit(a)) return false;
+      return true;
+    });
+  }
+
+  function item(a) {
+    const el = document.createElement("div"); el.className = "item" + (isHidden(a) ? " off" : "");
+    const th = document.createElement("div"); th.className = "thumb";
+    if (a.image) { const img = document.createElement("img"); img.loading = "lazy"; img.alt = "";
+      img.src = "/api/image?f=" + encodeURIComponent(a.image) + "&t=" + TOKEN; th.append(img); }
+    const ib = document.createElement("div"); ib.className = "ib";
+    const nm = document.createElement("div"); nm.className = "nm"; nm.textContent = a.name; nm.title = a.name;
+    const cr = document.createElement("div"); cr.className = "cr";
+    cr.textContent = a.creator + (a.boothItemId ? "" : "（BOOTHリンクなし）");
+    const row = document.createElement("div"); row.className = "row";
+    const pub = document.createElement("label"); pub.className = "pub";
+    const cb = document.createElement("input"); cb.type = "checkbox"; cb.checked = !isHidden(a);
+    cb.onchange = () => { setPublic(a, cb.checked); el.classList.toggle("off", !cb.checked); stat(); save(); };
+    pub.append(cb, "公開");
+    const sel = document.createElement("select"); sel.title = "ジャンル（元のカテゴリ: " + (a.category || "なし") + "）";
+    genres.forEach((g) => sel.append(new Option(g, g)));
+    sel.value = genreOf(a); sel.classList.toggle("changed", !!override[a.id]);
+    sel.onchange = () => { if (sel.value === a.defaultGenre) delete override[a.id]; else override[a.id] = sel.value;
+      sel.classList.toggle("changed", !!override[a.id]); save(); };
+    row.append(pub, sel);
+    ib.append(nm, cr);
+    const hit = autoHit(a);
+    if (hit) {
+      const b = document.createElement("span"); b.className = "auto";
+      b.textContent = included.has(a.id) ? `「${hit}」を含むが公開中` : `「${hit}」を含むため自動で非公開`;
+      ib.append(b);
+    }
+    ib.append(row); el.append(th, ib);
+    return el;
+  }
+
+  function stat() {
+    const on = assets.filter((a) => !isHidden(a)).length;
+    $("stat").textContent = `公開 ${on} 件 / 非公開 ${assets.length - on} 件`;
+  }
+
+  function render() { $("grid").replaceChildren(...visible().map(item)); stat(); }
+
+  function showUrl(url, label) {
+    const r = $("result"); r.className = "result"; r.textContent = label + ": ";
+    const a = document.createElement("a"); a.href = url; a.target = "_blank"; a.rel = "noopener"; a.textContent = url; r.append(a);
+  }
+
+  ["q", "fg", "fs"].forEach((id) => $(id).addEventListener("input", render));
+  ["title", "worker", "account", "domain"].forEach((id) => $(id).addEventListener("input", () => save()));
+  $("hideDev").addEventListener("change", () => save());
+
+  // データフォルダ: 手入力（確定時）・参照・自動検出のどれでも、保存してから読み込み直す
+  const useDir = (dir) => { $("dataDir").value = dir; $("dirState").textContent = "読み込み中…"; return save(true).then(load); };
+  $("dataDir").addEventListener("change", () => useDir($("dataDir").value.trim()));
+  $("pickDir").onclick = async () => {
+    $("pickDir").disabled = true;
+    try { const r = await api("/api/pickdir", { method: "POST" }); if (r.dir) await useDir(r.dir); }
+    catch (e) { $("dirState").textContent = e.message; $("dirState").className = "hint err-box"; }
+    $("pickDir").disabled = false;
+  };
+  $("autoDir").onclick = async () => {
+    try { const r = await api("/api/datadir"); await useDir(r.detected); }
+    catch (e) { $("dirState").textContent = e.message; $("dirState").className = "hint err-box"; }
+  };
+
+  function showTokenState(has) {
+    $("tokState").textContent = has
+      ? "保存済みです（暗号化してこのパソコンに保存）。変える場合は新しいトークンを貼り付けて「保存」を押してください。"
+      : "未保存です。作り方は「？ 公開方法のヘルプ」を見てください。";
+    $("tokDel").hidden = !has;
+    $("tok").placeholder = has ? "保存済み（表示しません）" : "作成したトークンを貼り付け";
+  }
+  $("tokSave").onclick = async () => {
+    const v = $("tok").value.trim();
+    if (!v) { $("tok").focus(); return; }
+    try { await api("/api/token", { method: "POST", body: JSON.stringify({ token: v }) }); $("tok").value = ""; showTokenState(true); }
+    catch (e) { $("tokState").textContent = "保存できませんでした: " + e.message; }
+  };
+  $("tokDel").onclick = async () => {
+    if (!confirm("保存した API トークンをこのパソコンから削除します。Cloudflare 側のトークンは残るので、不要なら Cloudflare の画面でも削除してください。")) return;
+    try { await api("/api/token", { method: "DELETE" }); showTokenState(false); }
+    catch (e) { $("tokState").textContent = "削除できませんでした: " + e.message; }
+  };
+  $("autoKw").addEventListener("input", () => { autoKw = parseKw($("autoKw").value); render(); save(); });
+  $("allOn").onclick = () => {
+    const v = visible(); if (!confirm(`表示中の ${v.length} 件を公開にします。よろしいですか？`)) return;
+    v.forEach((a) => setPublic(a, true)); render(); save();
+  };
+  $("allOff").onclick = () => {
+    const v = visible(); if (!confirm(`表示中の ${v.length} 件を非公開にします。よろしいですか？`)) return;
+    v.forEach((a) => setPublic(a, false)); render(); save();
+  };
+  $("helpBtn").onclick = () => $("help").showModal();
+  $("helpClose").onclick = () => $("help").close();
+  $("help").addEventListener("click", (e) => { if (e.target === $("help")) $("help").close(); });
+
+  $("preview").onclick = async () => {
+    $("preview").disabled = true;
+    try { await save(true); const r = await api("/api/build", { method: "POST" });
+      $("saved").textContent = `プレビューを作成しました（${r.count} 件）`; window.open("/preview/index.html", "_blank");
+    } catch (e) { $("saved").textContent = "作成できませんでした: " + e.message; }
+    $("preview").disabled = false;
+  };
+
+  $("deploy").onclick = async () => {
+    if (!$("worker").value.trim()) $("worker").value = "assetshelf";
+    const p = $("worker").value.trim();
+    if (!/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(p)) { alert("Worker 名を半角英小文字・数字・ハイフンで入力してください。"); $("worker").focus(); return; }
+    if ($("tokDel").hidden) { alert("先に Cloudflare の API トークンを保存してください。作り方は「？ 公開方法のヘルプ」にあります。"); $("tok").focus(); return; }
+    const on = assets.filter((a) => !isHidden(a)).length;
+    if (!confirm(`${on} 件を Worker「${p}」として公開します。URLを知っている人は誰でも見られます。よろしいですか？`)) return;
+    $("deploy").disabled = $("preview").disabled = true;
+    $("result").textContent = ""; $("log").hidden = false; $("log").textContent = "";
+    try { await save(true); await api("/api/deploy", { method: "POST" }); poll(); }
+    catch (e) { $("result").className = "result err"; $("result").textContent = e.message; $("deploy").disabled = $("preview").disabled = false; }
+  };
+
+  function poll() {
+    api("/api/job").then((j) => {
+      const log = $("log"); const atBottom = log.scrollTop + log.clientHeight >= log.scrollHeight - 4;
+      log.textContent = j.log.join("\n"); if (atBottom) log.scrollTop = log.scrollHeight;
+      if (j.running) return setTimeout(poll, 800);
+      $("deploy").disabled = $("preview").disabled = false;
+      if (j.error) { $("result").className = "result err"; $("result").textContent = j.error; }
+      else if (j.url) showUrl(j.url, "公開しました");
+    }).catch(() => setTimeout(poll, 1500));
+  }
+
+  load();
+})();
+</script>
+</body>
+</html>
