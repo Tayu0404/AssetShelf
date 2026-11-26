@@ -39,9 +39,39 @@ func TestNormText(t *testing.T) {
 func TestDefaultGenre(t *testing.T) {
 	cases := map[string]string{"Costume": "服", "Ｈair": "髪", "もちふぃった～": "ツール・シェーダー", "Avater": "ツール・シェーダー", "": "その他"}
 	for cat, want := range cases {
-		if got := defaultGenre(Asset{Type: "avatarWearable", Category: cat}); got != want {
-			t.Errorf("defaultGenre(%q) = %s, want %s", cat, got, want)
+		if got := builtinGenre(Asset{Type: "avatarWearable", Category: cat}); got != want {
+			t.Errorf("builtinGenre(%q) = %s, want %s", cat, got, want)
 		}
+	}
+}
+
+func TestCategoryMapping(t *testing.T) {
+	c := Config{
+		CategoryGenre: map[string]string{"avatarWearable|my衣装": "服", "avatarWearable|": "服", "otherAsset|": "その他"},
+		GenreOverride: map[string]string{"x": "髪"},
+	}
+	cases := []struct {
+		a    Asset
+		want string
+	}{
+		{Asset{ID: "1", Type: "avatarWearable", Category: "ＭＹ衣装"}, "服"},      // 全角・大文字でも同じカテゴリ
+		{Asset{ID: "2", Type: "avatarWearable", Category: ""}, "服"},          // 空欄も紐づけられる
+		{Asset{ID: "3", Type: "otherAsset", Category: ""}, "その他"},            // 種類ごとに別扱い
+		{Asset{ID: "4", Type: "avatarWearable", Category: "Costume"}, "服"},   // 対応表になければ組み込み
+		{Asset{ID: "x", Type: "avatarWearable", Category: "my衣装"}, "髪"},      // アセットごとの変更が最優先
+		{Asset{ID: "5", Type: "avatarWearable", Category: "unknown"}, "その他"}, // どれにもなければその他
+	}
+	for _, tc := range cases {
+		if got := genreOf(tc.a, c); got != tc.want {
+			t.Errorf("genreOf(%+v) = %s, want %s", tc.a, got, tc.want)
+		}
+	}
+	cats := listCategories([]Asset{
+		{Type: "avatarWearable", Category: "Costume"}, {Type: "avatarWearable", Category: "costume"},
+		{Type: "avatar"}, {Type: "otherAsset", Category: ""},
+	}, c)
+	if len(cats) != 3 || cats[0].Type != "avatar" || cats[1].Count != 2 || cats[2].Genre != "その他" {
+		t.Errorf("listCategories = %+v", cats)
 	}
 }
 

@@ -56,6 +56,17 @@ input, select { color: var(--text); background: var(--surface); border: 1px soli
 .pub { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text); cursor: pointer; flex-direction: row; }
 .pub input { width: 16px; height: 16px; accent-color: var(--ok); }
 .err-box { color: var(--danger); }
+.catpanel summary { cursor: pointer; font-weight: 600; }
+.catpanel summary .hint { font-weight: 400; margin-left: 6px; }
+.cattable-wrap { overflow-x: auto; margin-top: 6px; }
+.cattable { border-collapse: collapse; width: 100%; font-size: 13px; }
+.cattable th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.cattable td { padding: 5px 8px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.cattable .num { text-align: right; font-variant-numeric: tabular-nums; }
+.cattable select { font-size: 12.5px; padding: 4px 6px; min-width: 170px; }
+.cattable select.changed { border-color: var(--accent); }
+.cattable .none { color: var(--muted); font-style: italic; }
+.linkbtn { background: none; border: 0; color: var(--accent); cursor: pointer; font: inherit; font-size: 12px; padding: 0; white-space: nowrap; }
 h1 .tag { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 6px; }
 #dataDir, #account { font-family: ui-monospace, Consolas, monospace; font-size: 13px; }
 .tokenrow { margin-top: 10px; grid-template-columns: 2fr 1fr; }
@@ -137,6 +148,17 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
     <div class="result" id="result"></div>
     <div class="log" id="log" hidden></div>
   </section>
+
+  <details class="panel catpanel" id="catPanel">
+    <summary>カテゴリとジャンルの対応 <span class="hint" id="catSummary"></span></summary>
+    <p class="hint">KonoAsset で付けたカテゴリごとに、公開ページで使うジャンルを選べます。カテゴリに入っているアセットにまとめて反映されます。アセットごとにジャンルを変えたものは、そちらが優先されます。</p>
+    <div class="cattable-wrap">
+      <table class="cattable">
+        <thead><tr><th>種類</th><th>カテゴリ</th><th class="num">件数</th><th>ジャンル</th><th></th></tr></thead>
+        <tbody id="catBody"></tbody>
+      </table>
+    </div>
+  </details>
 
   <div class="toolbar">
     <input id="q" type="search" placeholder="商品名・ショップ名で絞り込み">
@@ -232,6 +254,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   }).then(async (r) => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || r.statusText); return j; });
 
   let assets = [], genres = [], excluded = new Set(), included = new Set(), override = {}, autoKw = [];
+  let categories = [], catMap = {};
+  const TYPE_LABEL = { avatar: "アバター素体", avatarWearable: "アバター関連", worldObject: "ワールド", otherAsset: "その他アセット" };
 
   const parseKw = (s) => [...new Set(String(s).split(/[,、，\n]/).map((x) => x.trim()).filter(Boolean))];
   // サーバー側（main.go の normText）と同じ規則: 全角英数字・記号と全角スペースを半角に、小文字に
@@ -254,7 +278,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       genres = d.genres; assets = d.assets || [];
       excluded = new Set(d.config.excluded); included = new Set(d.config.included || []);
       override = { ...d.config.genreOverride };
-      autoKw = d.config.autoHideKeywords || d.defaultAutoHide || [];
+      catMap = { ...(d.config.categoryGenre || {}) }; categories = d.categories || [];
+      autoKw =d.config.autoHideKeywords || d.defaultAutoHide || [];
       $("autoKw").value = autoKw.join(", ");
       $("title").value = d.config.title; $("worker").value = d.config.workerName || ""; $("dataDir").value = d.config.dataDir;
       $("account").value = d.config.accountId || ""; showTokenState(d.config.hasToken);
@@ -262,7 +287,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       $("dirState").textContent = `${assets.length} 件を読み込みました。`; $("dirState").className = "hint";
       if (d.config.lastUrl) showUrl(d.config.lastUrl, "前回の公開先");
       $("fg").replaceChildren(new Option("すべてのジャンル", ""), ...genres.map((g) => new Option(g, g)));
-      render();
+      renderCategories(); render();
     }).catch((e) => {
       $("dirState").textContent = "このフォルダからは読み込めません。KonoAsset の設定画面で「データの保存先」を確認し、そのフォルダを指定してください。";
       $("dirState").className = "hint err-box";
@@ -278,13 +303,41 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       title: $("title").value, workerName: $("worker").value, accountId: $("account").value, dataDir: $("dataDir").value,
       customDomain: $("domain").value, hideWorkersDev: $("hideDev").checked,
       excluded: [...excluded], included: [...included], autoHideKeywords: autoKw, genreOverride: override,
+      categoryGenre: catMap,
     }) }).then(() => { $("saved").textContent = "保存しました " + new Date().toLocaleTimeString("ja-JP"); })
       .catch((e) => { $("saved").textContent = "保存できませんでした: " + e.message; });
     if (now) return run();
     $("saved").textContent = "保存中…"; saveTimer = setTimeout(run, 400);
   }
 
-  const genreOf = (a) => override[a.id] || a.defaultGenre;
+  // サーバー側（main.go の genreOf）と同じ順: アセットごと → カテゴリ対応表 → 組み込み
+  const catDefault = (a) => catMap[a.catKey] || a.builtinGenre;
+  const genreOf = (a) => override[a.id] || catDefault(a);
+
+  function renderCategories() {
+    const changed = categories.filter((c) => catMap[c.key] && catMap[c.key] !== c.builtin).length;
+    $("catSummary").textContent = `（${categories.length} 個のカテゴリ` + (changed ? `、${changed} 個を変更済み）` : "）");
+    $("catBody").replaceChildren(...categories.map((c) => {
+      const tr = document.createElement("tr");
+      const td = (v, cls) => { const e = document.createElement("td"); if (cls) e.className = cls; e.append(v); return e; };
+      const cat = document.createElement("span");
+      if (c.category) cat.textContent = c.category; else { cat.textContent = "（カテゴリなし）"; cat.className = "none"; }
+      const sel = document.createElement("select");
+      genres.forEach((g) => sel.append(new Option(g + (g === c.builtin ? "（既定）" : ""), g)));
+      sel.value = catMap[c.key] || c.builtin;
+      sel.classList.toggle("changed", !!catMap[c.key]);
+      const reset = document.createElement("button"); reset.type = "button"; reset.className = "linkbtn";
+      reset.textContent = "既定に戻す"; reset.hidden = !catMap[c.key];
+      const apply = (v) => {
+        if (v === c.builtin) delete catMap[c.key]; else catMap[c.key] = v;
+        renderCategories(); render(); save();
+      };
+      sel.onchange = () => apply(sel.value);
+      reset.onclick = () => apply(c.builtin);
+      tr.append(td(TYPE_LABEL[c.type] || c.type), td(cat), td(String(c.count), "num"), td(sel), td(reset));
+      return tr;
+    }));
+  }
   const norm = (s) => String(s || "").normalize("NFKC").toLowerCase();
 
   function visible() {
@@ -316,7 +369,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
     const sel = document.createElement("select"); sel.title = "ジャンル（元のカテゴリ: " + (a.category || "なし") + "）";
     genres.forEach((g) => sel.append(new Option(g, g)));
     sel.value = genreOf(a); sel.classList.toggle("changed", !!override[a.id]);
-    sel.onchange = () => { if (sel.value === a.defaultGenre) delete override[a.id]; else override[a.id] = sel.value;
+    sel.onchange = () => { if (sel.value === catDefault(a)) delete override[a.id]; else override[a.id] = sel.value;
       sel.classList.toggle("changed", !!override[a.id]); save(); };
     row.append(pub, sel);
     ib.append(nm, cr);

@@ -80,13 +80,14 @@ type Config struct {
 	Title            string            `json:"title"`
 	WorkerName       string            `json:"workerName"`
 	AccountID        string            `json:"accountId"`
-	CustomDomain     string            `json:"customDomain"`     // 空なら独自ドメインを使わない
-	HideWorkersDev   bool              `json:"hideWorkersDev"`   // 独自ドメインがあるとき workers.dev の URL を閉じる
-	AttachedDomain   string            `json:"attachedDomain"`   // 前回このツールが割り当てた独自ドメイン
-	Excluded         []string          `json:"excluded"`         // 手動で非公開
-	Included         []string          `json:"included"`         // 自動非公開の対象だが手動で公開
-	AutoHideKeywords []string          `json:"autoHideKeywords"` // 商品名にあれば自動で非公開
-	GenreOverride    map[string]string `json:"genreOverride"`
+	CustomDomain     string            `json:"customDomain"`       // 空なら独自ドメインを使わない
+	HideWorkersDev   bool              `json:"hideWorkersDev"`     // 独自ドメインがあるとき workers.dev の URL を閉じる
+	AttachedDomain   string            `json:"attachedDomain"`     // 前回このツールが割り当てた独自ドメイン
+	Excluded         []string          `json:"excluded"`           // 手動で非公開
+	Included         []string          `json:"included"`           // 自動非公開の対象だが手動で公開
+	AutoHideKeywords []string          `json:"autoHideKeywords"`   // 商品名にあれば自動で非公開
+	GenreOverride    map[string]string `json:"genreOverride"`      // アセットごとのジャンル
+	CategoryGenre    map[string]string `json:"categoryGenre"`      // カテゴリ（種類|カテゴリ）ごとのジャンル
 	TokenEnc         string            `json:"tokenEnc,omitempty"` // DPAPI で暗号化した API トークン
 	LastURL          string            `json:"lastUrl"`
 }
@@ -142,6 +143,9 @@ func loadConfig() Config {
 	if c.AutoHideKeywords == nil {
 		c.AutoHideKeywords = []string{}
 	}
+	if c.CategoryGenre == nil {
+		c.CategoryGenre = map[string]string{}
+	}
 	if c.GenreOverride == nil {
 		c.GenreOverride = map[string]string{}
 	}
@@ -192,7 +196,9 @@ type Asset struct {
 	Avatars      []string `json:"avatars"`
 	CreatedAt    int64    `json:"createdAt"`
 	Genre        string   `json:"genre"`
-	DefaultGenre string   `json:"defaultGenre"`
+	DefaultGenre string   `json:"defaultGenre"` // 個別変更がないときのジャンル（カテゴリ対応表の結果）
+	CatKey       string   `json:"catKey"`       // カテゴリ対応表のキー（種類|カテゴリ）
+	BuiltinGenre string   `json:"builtinGenre"` // 組み込みの対応表によるジャンル
 }
 
 var assetFiles = []struct{ typ, file string }{
@@ -301,7 +307,13 @@ var categoryGenre = func() map[string]string {
 	return m
 }()
 
-func defaultGenre(a Asset) string {
+// カテゴリ対応表のキー。種類ごとに分ける（空欄のカテゴリが種類で意味が違うため）
+func categoryKey(a Asset) string {
+	return a.Type + "|" + strings.TrimSpace(normText(a.Category))
+}
+
+// 組み込みの対応表によるジャンル
+func builtinGenre(a Asset) string {
 	switch a.Type {
 	case "avatar":
 		return "アバター素体"
@@ -326,11 +338,54 @@ func isGenre(g string) bool {
 	return false
 }
 
+// 個別変更がないときのジャンル: 管理画面の対応表 → 組み込みの対応表
+func defaultGenre(a Asset, c Config) string {
+	if g := c.CategoryGenre[categoryKey(a)]; isGenre(g) {
+		return g
+	}
+	return builtinGenre(a)
+}
+
+// ジャンル: アセットごとの変更 → 管理画面の対応表 → 組み込みの対応表
 func genreOf(a Asset, c Config) string {
 	if g := c.GenreOverride[a.ID]; isGenre(g) {
 		return g
 	}
-	return defaultGenre(a)
+	return defaultGenre(a, c)
+}
+
+type categoryInfo struct {
+	Key      string `json:"key"`
+	Type     string `json:"type"`
+	Category string `json:"category"`
+	Count    int    `json:"count"`
+	Builtin  string `json:"builtin"`
+	Genre    string `json:"genre"`
+}
+
+var typeOrder = map[string]int{"avatar": 0, "avatarWearable": 1, "worldObject": 2, "otherAsset": 3}
+
+// データにあるカテゴリの一覧（管理画面の対応表用）
+func listCategories(assets []Asset, c Config) []categoryInfo {
+	idx := map[string]int{}
+	out := []categoryInfo{}
+	for _, a := range assets {
+		k := categoryKey(a)
+		if i, ok := idx[k]; ok {
+			out[i].Count++
+			continue
+		}
+		idx[k] = len(out)
+		out = append(out, categoryInfo{Key: k, Type: a.Type, Category: strings.TrimSpace(a.Category),
+			Count: 1, Builtin: builtinGenre(a), Genre: defaultGenre(a, c)})
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if typeOrder[out[i].Type] != typeOrder[out[j].Type] {
+			return typeOrder[out[i].Type] < typeOrder[out[j].Type]
+		}
+		return out[i].Count > out[j].Count
+	})
+	return out
 }
 
 func autoHideHit(name string, keywords []string) string {
@@ -474,7 +529,8 @@ func publicConfig(c Config) map[string]any {
 		"dataDir": c.DataDir, "title": c.Title, "workerName": c.WorkerName, "accountId": c.AccountID,
 		"customDomain": c.CustomDomain, "hideWorkersDev": c.HideWorkersDev, "attachedDomain": c.AttachedDomain,
 		"excluded": c.Excluded, "included": c.Included, "autoHideKeywords": c.AutoHideKeywords,
-		"genreOverride": c.GenreOverride, "lastUrl": c.LastURL, "hasToken": c.TokenEnc != "",
+		"genreOverride": c.GenreOverride, "categoryGenre": c.CategoryGenre,
+		"lastUrl": c.LastURL, "hasToken": c.TokenEnc != "",
 	}
 }
 
@@ -531,10 +587,13 @@ func handler(w http.ResponseWriter, r *http.Request) {
 		}
 		for i := range assets {
 			assets[i].Genre = genreOf(assets[i], c)
-			assets[i].DefaultGenre = defaultGenre(assets[i])
+			assets[i].DefaultGenre = defaultGenre(assets[i], c)
+			assets[i].CatKey = categoryKey(assets[i])
+			assets[i].BuiltinGenre = builtinGenre(assets[i])
 		}
 		writeJSON(w, 200, map[string]any{
 			"config": publicConfig(c), "genres": Genres, "defaultAutoHide": DefaultAutoHide, "assets": assets,
+			"categories": listCategories(assets, c),
 		})
 
 	case p == "/api/image" && r.Method == http.MethodGet:
@@ -565,6 +624,7 @@ func handler(w http.ResponseWriter, r *http.Request) {
 			Included         []string          `json:"included"`
 			AutoHideKeywords []string          `json:"autoHideKeywords"`
 			GenreOverride    map[string]string `json:"genreOverride"`
+			CategoryGenre    map[string]string `json:"categoryGenre"`
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 4<<20)).Decode(&body); err != nil {
 			errJSON(w, 400, errors.New("bad request"))
@@ -611,6 +671,15 @@ func handler(w http.ResponseWriter, r *http.Request) {
 				}
 			}
 			cfg.GenreOverride = m
+		}
+		if body.CategoryGenre != nil {
+			m := map[string]string{}
+			for k, v := range body.CategoryGenre {
+				if isGenre(v) && strings.Contains(k, "|") && len(k) <= 200 {
+					m[k] = v
+				}
+			}
+			cfg.CategoryGenre = m
 		}
 		err := saveConfig(cfg)
 		c := cfg
