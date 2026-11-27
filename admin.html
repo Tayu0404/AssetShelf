@@ -89,6 +89,8 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 .dlg-body table { border-collapse: collapse; width: 100%; font-size: 13px; }
 .dlg-body td { border-top: 1px solid var(--line); padding: 6px 8px 6px 0; vertical-align: top; }
 .dlg-body td:first-child { white-space: nowrap; font-weight: 600; }
+#debugText { width: 100%; min-height: 260px; font: 12px/1.5 ui-monospace, Consolas, monospace; background: var(--chip); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 10px; resize: vertical; white-space: pre; }
+.dlg-actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 </style>
 </head>
 <body>
@@ -144,6 +146,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       <button class="btn primary" id="deploy">Cloudflare に公開</button>
       <span class="saved" id="saved"></span>
       <button class="btn help" id="helpBtn" type="button">？ 公開方法のヘルプ</button>
+      <button class="btn" id="reportBtn" type="button">問題を報告</button>
     </div>
     <div class="result" id="result"></div>
     <div class="log" id="log" hidden></div>
@@ -175,6 +178,25 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   </div>
   <div class="grid" id="grid"></div>
 </div>
+
+<dialog id="report" aria-labelledby="reportTitle">
+  <div class="dlg-head">
+    <h2 id="reportTitle">問題を報告</h2>
+    <button class="btn" id="reportClose" type="button">閉じる</button>
+  </div>
+  <div class="dlg-body">
+    <p>問題の報告や問い合わせは、GitHub の issue で受け付けています。下のボタンを押すと、このデバッグ情報が入った状態で報告の画面が開きます（GitHub のアカウントが必要です）。送信する前に、内容を確認してください。</p>
+    <p>issue は誰でも見られます。デバッグ情報には、API トークン、アカウント ID、Worker 名、独自ドメイン、公開 URL、アセット名、PC のユーザー名やフォルダの場所は入れていません。エラー文とログも、それらを伏せ字にしています。</p>
+    <p>バージョン: <code id="debugVer">-</code></p>
+    <textarea id="debugText" readonly spellcheck="false"></textarea>
+    <div class="dlg-actions">
+      <button class="btn primary" id="issueOpen" type="button">GitHub で報告する</button>
+      <button class="btn" id="debugCopy" type="button">コピー</button>
+      <button class="btn" id="debugSave" type="button">ファイルに保存</button>
+      <span class="hint" id="reportMsg"></span>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="help" aria-labelledby="helpTitle">
   <div class="dlg-head">
@@ -439,6 +461,37 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   $("allOff").onclick = () => {
     const v = visible(); if (!confirm(`表示中の ${v.length} 件を非公開にします。よろしいですか？`)) return;
     v.forEach((a) => setPublic(a, false)); render(); save();
+  };
+  // 問題の報告: 機密を除いたデバッグ情報を見せてから、GitHub の issue 画面を開く
+  let debug = null;
+  $("reportBtn").onclick = async () => {
+    $("debugText").value = "読み込み中…"; $("reportMsg").textContent = "";
+    $("report").showModal();
+    try { debug = await api("/api/debuginfo"); $("debugText").value = debug.text; $("debugVer").textContent = debug.version; }
+    catch (e) { debug = null; $("debugText").value = "デバッグ情報を作れませんでした: " + e.message; }
+  };
+  $("reportClose").onclick = () => $("report").close();
+  $("report").addEventListener("click", (e) => { if (e.target === $("report")) $("report").close(); });
+  $("debugCopy").onclick = async () => {
+    try { await navigator.clipboard.writeText($("debugText").value); $("reportMsg").textContent = "コピーしました。"; }
+    catch { $("debugText").select(); document.execCommand("copy"); $("reportMsg").textContent = "コピーしました。"; }
+  };
+  $("debugSave").onclick = () => {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([$("debugText").value], { type: "text/plain;charset=utf-8" }));
+    a.download = "assetshelf-debug.txt"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  $("issueOpen").onclick = () => {
+    if (!debug) return;
+    const base = debug.issueUrl + "&version=" + encodeURIComponent(debug.version);
+    let url = base + "&debug=" + encodeURIComponent($("debugText").value);
+    // URL が長すぎると開けないので、そのときはデバッグ情報をコピーして貼ってもらう
+    if (url.length > 7500) {
+      url = base;
+      navigator.clipboard?.writeText($("debugText").value).catch(() => {});
+      $("reportMsg").textContent = "デバッグ情報が長いため、コピーしました。開いた画面の「デバッグ情報」に貼り付けてください。";
+    }
+    window.open(url, "_blank", "noopener");
   };
   $("helpBtn").onclick = () => $("help").showModal();
   $("helpClose").onclick = () => $("help").close();

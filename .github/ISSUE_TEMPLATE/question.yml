@@ -1,0 +1,30 @@
+name: 質問・要望・その他
+description: 使い方の質問、機能の要望、そのほかの問い合わせはこちらから。
+title: "[質問・要望] "
+labels: ["question"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        issue は誰でも見られます。**API トークン、アカウント ID、メールアドレス、ご自身の PC のフォルダ名などは書かないでください。**
+  - type: dropdown
+    id: kind
+    attributes:
+      label: 種類
+      options:
+        - 使い方の質問
+        - 機能の要望
+        - その他
+    validations:
+      required: true
+  - type: textarea
+    id: body
+    attributes:
+      label: 内容
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: AssetShelf のバージョン（わかれば）
+      placeholder: v0.3.0

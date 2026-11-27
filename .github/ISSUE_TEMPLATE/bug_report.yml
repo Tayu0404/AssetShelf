@@ -1,0 +1,56 @@
+name: 不具合の報告
+description: AssetShelf がうまく動かないときは、こちらから報告してください。
+title: "[不具合] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        報告ありがとうございます。issue は誰でも見られます。**API トークン、アカウント ID、メールアドレス、ご自身の PC のフォルダ名などは書かないでください。**
+
+        管理画面の「問題を報告」を押すと、下の「デバッグ情報」が入った状態でこの画面が開きます。デバッグ情報には、機密になる情報は入れていません。
+  - type: textarea
+    id: what
+    attributes:
+      label: 起きたこと
+      description: どの画面で、何をしたときに、どうなったかを書いてください。エラーの文章があれば、そのまま貼ってください。
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: 再現する手順
+      description: 同じことが起きる手順がわかれば書いてください。
+      placeholder: |
+        1. 管理画面で「Cloudflare に公開」を押す
+        2. …
+  - type: textarea
+    id: expected
+    attributes:
+      label: 本来どうなってほしいか
+  - type: input
+    id: version
+    attributes:
+      label: AssetShelf のバージョン
+      description: 管理画面の「問題を報告」に表示されます。
+      placeholder: v0.3.0
+    validations:
+      required: true
+  - type: textarea
+    id: debug
+    attributes:
+      label: デバッグ情報
+      description: 管理画面の「問題を報告」で表示される内容を貼ってください（ボタンから開いた場合は入っています）。
+      render: text
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: スクリーンショットなど
+      description: 画像を貼る場合は、公開したくないアセット名やドメインなどが写っていないか確認してください。
+  - type: checkboxes
+    id: confirm
+    attributes:
+      label: 確認
+      options:
+        - label: API トークンなどの機密情報が、この報告に含まれていないことを確認しました。
+          required: true

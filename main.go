@@ -794,6 +794,16 @@ func handler(w http.ResponseWriter, r *http.Request) {
 	case p == "/api/job" && r.Method == http.MethodGet:
 		writeJSON(w, 200, job.snapshot())
 
+	case p == "/api/debuginfo" && r.Method == http.MethodGet:
+		// 問題の報告に添付するデバッグ情報（機密は入れない）
+		cfgMu.Lock()
+		c := cfg
+		cfgMu.Unlock()
+		writeJSON(w, 200, map[string]any{
+			"version": appVersion(), "text": debugInfo(c),
+			"issueUrl": repoURL + "/issues/new?template=" + issueTemplate,
+		})
+
 	default:
 		http.NotFound(w, r)
 	}

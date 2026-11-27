@@ -9,3 +9,4 @@ import "errors"
 func protect([]byte) ([]byte, error)   { return nil, errors.New("Windows でのみ使えます") }
 func unprotect([]byte) ([]byte, error) { return nil, errors.New("Windows でのみ使えます") }
 func openBrowser(string)               {}
+func osVersion() string                { return "非 Windows" }

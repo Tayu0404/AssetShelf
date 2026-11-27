@@ -8,7 +8,7 @@ VRChat 向けに所有しているアセットを一覧で見せる Web ペー�
 
 [Releases](https://github.com/Tayu0404/AssetShelf/releases) から最新の `AssetShelf.exe` をダウンロードしてください（Windows 64bit 用）。
 
-VRChat と KonoAsset の公式ツールではありません。
+VRChat と KonoAsset の公式ツールではありません。このツールについての問い合わせは、VRChat や KonoAsset ではなく、[GitHub の issue](https://github.com/Tayu0404/AssetShelf/issues) へお願いします（下の「問題の報告・問い合わせ」）。
 
 ## 必要なもの
 
@@ -119,10 +119,29 @@ $env:CGO_ENABLED='0'; go build -trimpath -ldflags "-s -w" -o AssetShelf.exe .
 | `main.go` | 設定、KonoAsset データの読み込み、ページ作成、管理画面のサーバー |
 | `cloudflare.go` | Cloudflare Workers への公開（公式の Direct Upload API） |
 | `dpapi_windows.go` | API トークンの暗号化 |
+| `debug.go` | 問題の報告に添付するデバッグ情報（機密を除く） |
 | `stub_other.go` | Windows 以外でテストだけ動かすための代替 |
 | `main_test.go` | テスト（`go test ./...` で実行） |
 | `admin.html` | 管理画面 |
 | `site.html` | 公開ページ |
+
+## 問題の報告・問い合わせ
+
+不具合の報告、使い方の質問、機能の要望など、問い合わせはすべて [GitHub の issue](https://github.com/Tayu0404/AssetShelf/issues/new/choose) で受け付けています（GitHub のアカウントが必要です）。
+
+不具合のときは、管理画面の「問題を報告」を押してください。
+
+1. 画面にデバッグ情報が表示されます。「コピー」や「ファイルに保存」で取り出すこともできます。
+2. 「GitHub で報告する」を押すと、バージョンとデバッグ情報が入った状態で、報告の画面がブラウザで開きます。
+3. 起きたことを書いて、内容を確認してから送信してください。
+
+issue は誰でも見られます。デバッグ情報に入るもの、入れないものは次のとおりです。
+
+| 入るもの | 入れないもの |
+|---|---|
+| AssetShelf・Windows のバージョン、読み込んだアセットの件数、画像が見つからない件数、設定の有無と件数（非公開の数など）、直近の公開の成否とログ（伏せ字にしたもの） | API トークン（暗号化したものも）、アカウント ID、Worker 名（変えた場合）、独自ドメイン、公開 URL、workers.dev のサブドメイン、アセット名、PC のユーザー名やフォルダの場所、メールアドレス |
+
+報告に文章やスクリーンショットを足すときも、API トークンなどの機密情報が入らないよう気をつけてください。
 
 ## ライセンス
 

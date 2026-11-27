@@ -68,3 +68,15 @@ func unprotect(enc []byte) ([]byte, error) {
 func openBrowser(url string) {
 	_ = startDetached("rundll32", "url.dll,FileProtocolHandler", url)
 }
+
+var procRtlGetNtVersionNumbers = syscall.NewLazyDLL("ntdll.dll").NewProc("RtlGetNtVersionNumbers")
+
+// Windows のバージョン（例: "Windows 10.0.26100"）
+func osVersion() string {
+	var major, minor, build uint32
+	if err := procRtlGetNtVersionNumbers.Find(); err != nil {
+		return "Windows（バージョン不明）"
+	}
+	procRtlGetNtVersionNumbers.Call(uintptr(unsafe.Pointer(&major)), uintptr(unsafe.Pointer(&minor)), uintptr(unsafe.Pointer(&build)))
+	return fmtVersion(major, minor, build&0xFFFF)
+}
