@@ -98,10 +98,18 @@ VRChat と KonoAsset の公式ツールではありません。
 
 ## ビルド方法
 
-WSL（Ubuntu）に Go 1.26 以上を入れて（`sudo apt install golang-go`）、このフォルダで次を実行します。
+Go 1.26 以上が必要です（[go.dev](https://go.dev/dl/) や各環境のパッケージ管理で入れてください）。どの OS でビルドしても、Windows 用の `AssetShelf.exe` ができます。このフォルダで次を実行します。
+
+Linux、macOS、WSL、Git Bash の場合:
 
 ```sh
 sh build.sh
+```
+
+Windows の PowerShell の場合:
+
+```powershell
+$env:CGO_ENABLED='0'; go build -trimpath -ldflags "-s -w" -o AssetShelf.exe .
 ```
 
 外部ライブラリは使わないので、ビルド時のネットワーク接続は不要です。
