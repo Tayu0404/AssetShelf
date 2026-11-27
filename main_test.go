@@ -37,10 +37,38 @@ func TestNormText(t *testing.T) {
 }
 
 func TestDefaultGenre(t *testing.T) {
-	cases := map[string]string{"Costume": "服", "Ｈair": "髪", "もちふぃった～": "ツール・シェーダー", "Avater": "ツール・シェーダー", "": "その他"}
+	cases := map[string]string{
+		"Costume": "服", "衣装": "服", "Ｈair": "髪", "アクセサリー": "アクセサリ", "Modular Avatar": "ギミック",
+		"テクスチャ": "テクスチャ・マテリアル", "Motion": "モーション・アニメーション", "表情": "モーション・アニメーション",
+		"Shader": "ツール・シェーダー", "": "その他", "知らないカテゴリ": "その他",
+	}
 	for cat, want := range cases {
 		if got := builtinGenre(Asset{Type: "avatarWearable", Category: cat}); got != want {
 			t.Errorf("builtinGenre(%q) = %s, want %s", cat, got, want)
+		}
+	}
+	if got := builtinGenre(Asset{Type: "otherAsset", Category: "知らないカテゴリ"}); got != "ツール・シェーダー" {
+		t.Errorf("otherAsset fallback = %s", got)
+	}
+}
+
+// 同じカテゴリ名が 2 つのジャンルに入っていないこと、ジャンル名が一覧にあること
+func TestBuiltinCategories(t *testing.T) {
+	seen := map[string]string{}
+	valid := map[string]bool{}
+	for _, g := range Genres {
+		valid[g] = true
+	}
+	for g, names := range builtinCategories {
+		if !valid[g] {
+			t.Errorf("unknown genre %q", g)
+		}
+		for _, n := range names {
+			k := normText(n)
+			if prev, ok := seen[k]; ok {
+				t.Errorf("%q is in both %s and %s", n, prev, g)
+			}
+			seen[k] = g
 		}
 	}
 }

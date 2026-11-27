@@ -65,7 +65,7 @@ func migrateLegacyConfig() (bool, error) {
 
 var Genres = []string{
 	"アバター素体", "服", "髪", "アクセサリ", "ギミック",
-	"テクスチャ・マテリアル", "ツール・シェーダー", "ワールド", "その他",
+	"テクスチャ・マテリアル", "モーション・アニメーション", "ツール・シェーダー", "ワールド", "その他",
 }
 
 var DefaultAutoHide = []string{"無料", "free"}
@@ -291,18 +291,30 @@ func normText(s string) string {
 	}, s))
 }
 
+// 組み込みの対応表。よく使われるカテゴリ名をジャンルに割り当てる。
+// README の「組み込みの対応表」と同じ内容にしておくこと。
+var builtinCategories = map[string][]string{
+	"服": {"衣装", "服", "洋服", "衣服", "トップス", "ボトムス", "ワンピース", "水着", "下着", "インナー",
+		"靴", "シューズ", "靴下", "ソックス", "costume", "costumes", "outfit", "clothes", "clothing", "wear", "shoes"},
+	"髪": {"髪", "髪型", "ヘア", "ヘアスタイル", "ウィッグ", "hair", "hairstyle"},
+	"アクセサリ": {"アクセサリ", "アクセサリー", "装飾品", "小物", "小道具", "帽子", "メガネ", "眼鏡", "ピアス",
+		"イヤリング", "ネックレス", "武器", "尻尾", "しっぽ", "耳", "ケモミミ", "ペット",
+		"accessory", "accessories", "prop", "props", "pet", "pets"},
+	"ギミック": {"ギミック", "システム", "gimmick", "system", "modular avatar"},
+	"テクスチャ・マテリアル": {"テクスチャ", "マテリアル", "メイク", "ネイル", "瞳", "目", "アイ", "タトゥー",
+		"texture", "textures", "material", "eye", "eyes"},
+	"モーション・アニメーション": {"モーション", "アニメーション", "ポーズ", "表情", "エモート", "ダンス",
+		"motion", "animation", "pose", "emote"},
+	"ツール・シェーダー": {"ツール", "シェーダー", "エディタ拡張", "スクリプト",
+		"tool", "tools", "shader", "shaders", "editor", "script"},
+}
+
 var categoryGenre = func() map[string]string {
-	raw := map[string]string{
-		"costume": "服", "hair": "髪",
-		"accessory": "アクセサリ", "pets": "アクセサリ", "avater_asset": "アクセサリ",
-		"ギミック": "ギミック", "modular avatar": "ギミック", "avater_addon": "ギミック",
-		"texture": "テクスチャ・マテリアル", "material": "テクスチャ・マテリアル", "face": "テクスチャ・マテリアル",
-		"tools": "ツール・シェーダー", "shader": "ツール・シェーダー", "もちふぃった～": "ツール・シェーダー",
-		"avater": "ツール・シェーダー", "髪ピタ": "ツール・シェーダー",
-	}
 	m := map[string]string{}
-	for k, v := range raw {
-		m[strings.TrimSpace(normText(k))] = v
+	for g, names := range builtinCategories {
+		for _, k := range names {
+			m[strings.TrimSpace(normText(k))] = g
+		}
 	}
 	return m
 }()
